@@ -40,6 +40,8 @@ var descriptionWorkModePhrases = []struct {
 		"on-site position", "onsite position", "in-office position",
 		"work from our office", "based in our office", "based in the office",
 		"on-site role", "onsite role",
+		"full-time onsite", "full time onsite", "full-time on-site", "full time on-site",
+		"fully office-based", "office-based role", "office-based position",
 	}},
 }
 
@@ -183,7 +185,8 @@ func phraseMatches(text, p string) bool {
 		start, end := offset+i, offset+i+len(p)
 		perk := (guarded && travelPerkQualified(text, start, end)) ||
 			(allowancePhrases[p] && opensWithNoun(text[end:], allowanceUnits)) ||
-			((p == "work from home" || p == "work-from-home") && homeWorkingPerk(text[:start], text[end:]))
+			((p == "work from home" || p == "work-from-home") && homeWorkingPerk(text[:start], text[end:])) ||
+			(fullTimeOnsitePhrases[p] && staffsAnAmenity(text[end:]))
 		if !perk && !opensWithNoun(text[end:], collectiveNouns) {
 			return true
 		}
@@ -206,7 +209,36 @@ func homeWorkingPerk(before, after string) bool {
 	if opensWithNoun(after, []string{"opportunity"}) {
 		return !homeWorkingRole.MatchString(before)
 	}
-	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after)
+	return opensWithNoun(after, homeWorkingPerks) || boundedHomeWeek.MatchString(after) ||
+		boundedHomeTime.MatchString(after)
+}
+
+// boundedHomeTime matches the qualifier that bounds home working to an occasion or a time of
+// year ("work from home during holiday periods", "work from home on Fridays"): a perk on top
+// of the arrangement, which the posting states elsewhere or not at all.
+var boundedHomeTime = regexp.MustCompile(`^ (?:occasionally|when needed|some days|` +
+	`on (?:mon|tues|wednes|thurs|fri)days?|` +
+	`during (?:the )?(?:school )?(?:holidays|holiday periods?|term breaks?))\b`)
+
+// fullTimeOnsitePhrases are the onsite phrases that also staff an amenity ("a full-time
+// on-site chef", "full-time onsite nurse practitioner"), which says nothing about the role.
+var fullTimeOnsitePhrases = map[string]bool{
+	"full-time onsite":  true,
+	"full time onsite":  true,
+	"full-time on-site": true,
+	"full time on-site": true,
+}
+
+// onsiteContinuations are the words that follow a fullTimeOnsitePhrases match when it states
+// the role's arrangement ("full-time onsite role", "full-time on-site at our Dallas facility").
+var onsiteContinuations = []string{"role", "position", "job", "in", "at"}
+
+// staffsAnAmenity reports whether after, the text right after a fullTimeOnsitePhrases match,
+// opens with a word other than onsiteContinuations: the noun the phrase qualifies. Punctuation
+// or the end of the text closes a statement of its own ("Full-Time Onsite - Monday to Friday").
+func staffsAnAmenity(after string) bool {
+	r, _ := utf8.DecodeRuneInString(strings.TrimLeft(after, " "))
+	return unicode.IsLetter(r) && !opensWithNoun(after, onsiteContinuations)
 }
 
 // travelPerkPhrases are the remote-family phrases that are ALSO a common idiom for a bounded

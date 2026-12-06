@@ -182,3 +182,36 @@ func TestWorkModeFromDescriptionHomeWorkingOptionsAndWeekLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestWorkModeFromDescriptionTimeBoundedHomeWorking covers freehire#5272's second report: a
+// LinkedIn posting stating "Full-Time Onsite" twice was served as remote off a perk line that
+// bounds home working to a time of year.
+func TestWorkModeFromDescriptionTimeBoundedHomeWorking(t *testing.T) {
+	for _, tc := range []struct{ desc, want string }{
+		{"Full-Time Onsite - Monday to Friday. Flexibility to work from home during holiday periods.", "onsite"},
+		{"Flexibility to work from home during holiday periods.", ""},
+		{"You can work from home during the school holidays.", ""},
+		{"Option to work-from-home during term breaks.", ""},
+		{"You may work from home occasionally.", ""},
+		{"Staff can work from home when needed.", ""},
+		{"The team tends to work from home on Fridays.", ""},
+		{"You are free to work from home some days.", ""},
+		{"Work from home occasionally. Otherwise this is a fully remote position.", "remote"},
+		{"You will work from home during your whole employment.", "remote"},
+		{"You will work from home on a permanent basis.", "remote"},
+
+		{"This is a full time on-site role in Leeds.", "onsite"},
+		{"You will work full-time onsite at our Dallas facility.", "onsite"},
+		{"Schedule: Full-time onsite", "onsite"},
+		{"This is a fully office-based role.", "onsite"},
+		{"An office-based position in Manchester.", "onsite"},
+		// The same words also staff an amenity, which says nothing about the role.
+		{"Perks include a full-time on-site chef and a gym.", ""},
+		{"We have a full-time onsite nurse practitioner.", ""},
+		{"You will support our office-based and field staff.", ""},
+	} {
+		if got := WorkModeFromDescription(tc.desc); got != tc.want {
+			t.Errorf("WorkModeFromDescription(%q) = %q, want %q", tc.desc, got, tc.want)
+		}
+	}
+}
